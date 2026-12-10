@@ -1,0 +1,172 @@
+-- Pruebas de seguridad (RLS y triggers). Cada bloque DO falla con excepción si
+-- una regla no se cumple. Ejecutar en una base local tras las migraciones.
+\set ON_ERROR_STOP on
+begin;
+
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-00000000000a', 'admin@test.local', '{"full_name":"Admin"}'),
+  ('00000000-0000-0000-0000-00000000000b', 'ana@test.local',   '{"full_name":"Ana"}'),
+  ('00000000-0000-0000-0000-00000000000c', 'beto@test.local',  '{"full_name":"Beto"}');
+update public.profiles set role = 'admin' where id = '00000000-0000-0000-0000-00000000000a';
+
+create or replace function pg_temp.as_user(uid text) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claim.sub', uid, true);
+  execute 'set local role authenticated';
+end $$;
+
+-- 1. El admin crea el catálogo y un horario oficial.
+select from pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+insert into public.schools (id, name) values ('10000000-0000-0000-0000-000000000001', 'Escuela de prueba');
+insert into public.campuses (id, school_id, name) values ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'Plantel 1');
+insert into public.semesters (id, campus_id, number, name) values ('30000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 1, 'Primer semestre');
+insert into public.groups (id, semester_id, name) values
+  ('40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', 'A'),
+  ('40000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000001', 'B');
+insert into public.subjects (id, campus_id, name) values ('50000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'Matemáticas I');
+insert into public.schedules (id, group_id, name) values ('60000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 'Oficial 1A');
+insert into public.schedules (id, group_id, name) values ('60000000-0000-0000-0000-000000000002', '40000000-0000-0000-0000-000000000002', 'Oficial 1B');
+insert into public.schedule_days (schedule_id, weekday, start_time, end_time, subject_id, room)
+values ('60000000-0000-0000-0000-000000000001', 1, '07:00', '07:50', '50000000-0000-0000-0000-000000000001', 'A-12');
+insert into public.schedule_days (schedule_id, weekday, start_time, end_time, kind, label)
+values ('60000000-0000-0000-0000-000000000001', 1, '07:50', '08:10', 'break', 'Receso');
+reset role;
+
+-- 2. Ana (estudiante) no puede escribir el catálogo ni horarios oficiales.
+select from pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$ begin
+  begin
+    insert into public.schools (name) values ('Hack');
+    raise exception 'FALLO: estudiante creó escuela';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into public.schedule_days (schedule_id, weekday, start_time, end_time, label)
+    values ('60000000-0000-0000-0000-000000000002', 2, '09:00', '10:00', 'x');
+    raise exception 'FALLO: estudiante modificó horario oficial';
+  exception when insufficient_privilege then null; end;
+  update public.schedule_days set room = 'X' where schedule_id = '60000000-0000-0000-0000-000000000001';
+  if exists (select 1 from public.schedule_days where room = 'X') then
+    raise exception 'FALLO: estudiante editó bloque oficial';
+  end if;
+end $$;
+
+-- 3. Ana no puede hacerse admin; sí puede elegir grupo y la jerarquía se deriva.
+do $$ begin
+  begin
+    update public.profiles set role = 'admin' where id = auth.uid();
+    raise exception 'FALLO: estudiante cambió su rol';
+  exception when insufficient_privilege then null; end;
+end $$;
+update public.profiles set group_id = '40000000-0000-0000-0000-000000000001', full_name = 'Ana López',
+  active_schedule_id = '60000000-0000-0000-0000-000000000001'
+  where id = auth.uid();
+do $$ begin
+  if (select campus_id from public.profiles where id = auth.uid()) <> '20000000-0000-0000-0000-000000000001' then
+    raise exception 'FALLO: jerarquía no derivada';
+  end if;
+  begin
+    update public.profiles set active_schedule_id = '60000000-0000-0000-0000-000000000002' where id = auth.uid();
+    raise exception 'FALLO: horario activo de otro grupo';
+  exception when insufficient_privilege then null; end;
+end $$;
+
+-- 4. Ana sólo ve su propio perfil en la tabla.
+do $$ begin
+  if (select count(*) from public.profiles) <> 1 then raise exception 'FALLO: ve perfiles ajenos'; end if;
+end $$;
+
+-- 5. Ana clona el horario oficial y lo personaliza; bloques empalmados fallan.
+do $$
+declare v uuid;
+begin
+  v := public.clone_schedule('60000000-0000-0000-0000-000000000001', 'Mi horario');
+  if (select count(*) from public.schedule_days where schedule_id = v) <> 2 then
+    raise exception 'FALLO: clonado incompleto';
+  end if;
+  update public.profiles set active_schedule_id = v where id = auth.uid();
+  begin
+    insert into public.schedule_days (schedule_id, weekday, start_time, end_time, label)
+    values (v, 1, '07:30', '08:00', 'Empalme');
+    raise exception 'FALLO: permitió empalme';
+  exception when exclusion_violation then null; end;
+  insert into public.schedule_days (schedule_id, weekday, start_time, end_time, label)
+  values (v, 1, '08:10', '09:00', 'Inglés');
+  perform set_config('test.ana_schedule', v::text, true);
+end $$;
+
+-- 6. Beto no ve el horario personal de Ana (privado por defecto).
+reset role;
+select from pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  if exists (select 1 from public.schedules where id = current_setting('test.ana_schedule')::uuid) then
+    raise exception 'FALLO: Beto ve horario privado';
+  end if;
+  if exists (select 1 from public.schedule_days where schedule_id = current_setting('test.ana_schedule')::uuid) then
+    raise exception 'FALLO: Beto ve bloques privados';
+  end if;
+end $$;
+-- Beto envía solicitud; no puede aceptarla él mismo.
+insert into public.friendships (requester_id, addressee_id)
+values ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-00000000000b');
+update public.friendships set status = 'accepted';
+do $$ begin
+  if exists (select 1 from public.friendships where status = 'accepted') then
+    raise exception 'FALLO: solicitante aceptó su propia solicitud';
+  end if;
+end $$;
+
+-- 7. Ana acepta y comparte su horario con amigos: ahora Beto lo ve.
+reset role;
+select from pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$ begin
+  if (select count(*) from public.notifications where kind = 'friend_request') <> 1 then
+    raise exception 'FALLO: no se creó notificación';
+  end if;
+  begin
+    update public.notifications set title = 'otro';
+    raise exception 'FALLO: reescribió notificación';
+  exception when insufficient_privilege then null; end;
+end $$;
+update public.notifications set read_at = now();
+update public.friendships set status = 'accepted';
+update public.profiles set schedule_visibility = 'friends', show_birthday = true, birthday = '2009-03-14' where id = auth.uid();
+reset role;
+select from pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  if not exists (select 1 from public.schedule_days where schedule_id = current_setting('test.ana_schedule')::uuid) then
+    raise exception 'FALLO: amigo no ve horario compartido';
+  end if;
+  if (select birthday_md from public.public_profiles where id = '00000000-0000-0000-0000-00000000000b') <> '03-14' then
+    raise exception 'FALLO: cumpleaños compartido no visible';
+  end if;
+  if exists (select 1 from information_schema.columns where table_name = 'public_profiles' and column_name in ('email','role','birthday')) then
+    raise exception 'FALLO: la vista expone campos sensibles';
+  end if;
+  if (select count(*) from public.notifications where kind = 'friend_accepted') <> 1 then
+    raise exception 'FALLO: no se notificó aceptación';
+  end if;
+end $$;
+
+-- 8. Tareas privadas: Beto no ve las de Ana.
+reset role;
+select from pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+insert into public.assignments (title, due_at) values ('Ensayo', now() + interval '2 days');
+reset role;
+select from pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  if exists (select 1 from public.assignments) then raise exception 'FALLO: ve tareas ajenas'; end if;
+end $$;
+
+-- 9. Anónimo no lee nada.
+reset role;
+set local role anon;
+do $$ begin
+  begin
+    perform 1 from public.profiles;
+    raise exception 'FALLO: anon leyó perfiles';
+  exception when insufficient_privilege then null; end;
+end $$;
+
+reset role;
+select 'OK: todas las pruebas de seguridad pasaron' as resultado;
+rollback;
