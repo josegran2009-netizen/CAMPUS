@@ -1,5 +1,20 @@
 # Cambios por etapa
 
+## Etapa 2.6 · Chats de grupo, avisos de clase, borrar usuarios y modo sin internet
+**SQL a ejecutar en Supabase (una sola vez):** `supabase/migrations/20261211000008_grupos_y_avisos.sql`
+
+**Nuevo**
+- **Chats de grupo:** Mensajes → "Nuevo grupo", le pones nombre y eliges amigos. Chat en tiempo real con nombre y foto de cada quien, notificación push, contador de no leídos. Cualquier integrante puede agregar a sus amigos; quien lo creó puede quitar gente; cualquiera puede salir (si sale el creador, el más antiguo queda a cargo; si no queda nadie, el grupo se borra).
+- **"El profe no vino" / "Nos dejan ir antes":** en Inicio, el admin ve el panel "Avisos del grupo". Con un toque marca la clase sin profe o la hora de salida; a todo el grupo le llega una notificación y su Inicio se ajusta solo (la clase aparece tachada, la cuenta regresiva salta a la siguiente y ya no llega el aviso de esa clase). Botón "Deshacer".
+- **Borrar usuarios:** Administración → Usuarios, botón de bote de basura en cada alumno (pide confirmación). Borra cuenta, perfil, horario personal, amistades, mensajes y foto. No deja borrarte a ti ni a otro admin.
+- **Sin internet:** cada vez que abres Inicio con internet, el horario se guarda en el teléfono. Sin señal, la app abre con ese horario y la cuenta regresiva sigue funcionando. Al cerrar sesión se borra la copia.
+
+**Archivos nuevos:** supabase/migrations/20261211000008_grupos_y_avisos.sql, src/app/(app)/inicio/actions.ts, src/app/(app)/mensajes/grupos/actions.ts, src/app/(app)/mensajes/grupos/nuevo/page.tsx, src/app/(app)/mensajes/grupos/[id]/page.tsx, src/components/messages/group-chat-thread.tsx, src/components/messages/group-members.tsx, src/components/messages/new-group-form.tsx, src/components/pwa/offline-schedule.tsx, src/components/pwa/offline-snapshot.tsx, src/components/schedule/class-changes-panel.tsx, src/lib/data/class-changes.ts, src/lib/data/group-chats.ts
+
+**Archivos modificados:** public/sw.js, src/app/(app)/admin/actions.ts, src/app/(app)/admin/usuarios/page.tsx, src/app/(app)/inicio/page.tsx, src/app/(app)/mensajes/page.tsx, src/app/(auth)/layout.tsx, src/app/offline/page.tsx, src/components/admin/users-directory.tsx, src/components/messages/conversations-refresh.tsx, src/components/schedule/today-view.tsx, src/lib/schedule/engine.ts, src/lib/schedule/engine.test.ts, supabase/tests/rls_test.sql, CAMBIOS.md
+
+**Archivos eliminados:** ninguno.
+
 ## Etapa 2.5 · Usuarios en Administración y tema claro
 **SQL a ejecutar en Supabase (una sola vez):** `supabase/migrations/20261211000007_admin_users.sql`
 

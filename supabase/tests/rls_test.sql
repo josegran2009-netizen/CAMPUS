@@ -305,6 +305,98 @@ do $$ begin
   if exists (select 1 from public.assignments) then raise exception 'FALLO: ve tareas ajenas'; end if;
 end $$;
 
+-- 8b. Chats de grupo: sólo con amigos; sólo integrantes leen y escriben.
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-00000000000d', 'caro@test.local', '{"full_name":"Caro"}');
+select from pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$
+declare v uuid;
+begin
+  begin
+    perform public.create_chat_group('Con desconocida', array['00000000-0000-0000-0000-00000000000d'::uuid]);
+    raise exception 'FALLO: grupo con alguien que no es amigo';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into public.chat_groups (name) values ('directo');
+    raise exception 'FALLO: insertó grupo sin la función';
+  exception when insufficient_privilege then null; end;
+  v := public.create_chat_group('Equipo', array['00000000-0000-0000-0000-00000000000c'::uuid]);
+  perform set_config('test.chat', v::text, true);
+  insert into public.group_messages (group_id, body) values (v, 'Hola equipo');
+  if (select count(*) from public.chat_group_people(v)) <> 2 then raise exception 'FALLO: integrantes'; end if;
+end $$;
+reset role;
+select from pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+do $$ begin
+  if exists (select 1 from public.group_messages) or exists (select 1 from public.chat_groups) then
+    raise exception 'FALLO: no integrante ve el grupo';
+  end if;
+  if exists (select 1 from public.chat_group_people(current_setting('test.chat')::uuid)) then
+    raise exception 'FALLO: no integrante ve integrantes';
+  end if;
+  begin
+    insert into public.group_messages (group_id, body) values (current_setting('test.chat')::uuid, 'intruso');
+    raise exception 'FALLO: no integrante escribió';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+-- (En la prueba todo pasa en la misma transacción: simula que Beto leyó hace un minuto.)
+update public.chat_group_members set last_read_at = now() - interval '1 minute';
+update public.group_messages set created_at = now() - interval '30 seconds';
+select from pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  if (select unread from public.my_chat_groups() limit 1) <> 1 then raise exception 'FALLO: no leídos de grupo'; end if;
+  if (select unread_messages from public.my_nav_info()) < 1 then raise exception 'FALLO: nav sin grupo'; end if;
+  perform public.mark_chat_group_read(current_setting('test.chat')::uuid);
+  if (select unread from public.my_chat_groups() limit 1) <> 0 then raise exception 'FALLO: marcar leído'; end if;
+  -- Beto no es dueño: no puede quitar a Ana, pero sí salir.
+  delete from public.chat_group_members where user_id = '00000000-0000-0000-0000-00000000000b';
+  if not exists (select 1 from public.chat_group_people(current_setting('test.chat')::uuid) where id = '00000000-0000-0000-0000-00000000000b') then
+    raise exception 'FALLO: no dueño quitó a alguien';
+  end if;
+end $$;
+reset role;
+select from pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+delete from public.chat_group_members where user_id = '00000000-0000-0000-0000-00000000000b';
+reset role;
+do $$ begin
+  if (select count(*) from public.chat_group_members where group_id = current_setting('test.chat')::uuid and is_owner) <> 1 then
+    raise exception 'FALLO: no pasó la propiedad del grupo';
+  end if;
+end $$;
+delete from public.chat_group_members where group_id = current_setting('test.chat')::uuid;
+do $$ begin
+  if exists (select 1 from public.chat_groups where id = current_setting('test.chat')::uuid) then
+    raise exception 'FALLO: grupo vacío no se borró';
+  end if;
+end $$;
+
+-- 8c. Avisos "profe no vino" / "salida temprano": sólo admin crea; el grupo los ve.
+select from pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$ begin
+  begin
+    insert into public.class_changes (group_id, date, kind, start_time) values ('40000000-0000-0000-0000-000000000001', current_date, 'early_dismissal', '12:00');
+    raise exception 'FALLO: estudiante creó aviso';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+select from pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+insert into public.class_changes (group_id, date, kind, start_time, end_time, title)
+values ('40000000-0000-0000-0000-000000000001', current_date, 'teacher_absent', '07:00', '07:50', 'Matemáticas I');
+insert into public.class_changes (group_id, date, kind, start_time)
+values ('40000000-0000-0000-0000-000000000002', current_date, 'early_dismissal', '12:00');
+reset role;
+select from pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$ begin
+  if (select count(*) from public.class_changes) <> 1 then raise exception 'FALLO: alumno ve avisos de otro grupo'; end if;
+  delete from public.class_changes;
+end $$;
+reset role;
+do $$ begin
+  if (select count(*) from public.class_changes) <> 2 then raise exception 'FALLO: estudiante borró aviso'; end if;
+end $$;
+
 -- 9. Anónimo no lee nada.
 reset role;
 set local role anon;
