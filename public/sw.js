@@ -1,15 +1,41 @@
 /* CAMPUS · Service worker
- * - Precarga la página sin conexión y los íconos.
+ * - Precarga la página sin conexión (/offline) Y los archivos que necesita
+ *   para funcionar (JavaScript y CSS de Next), para que abra sin internet.
  * - Recursos estáticos de Next (/_next/static): cache-first (tienen hash).
- * - Navegación: siempre red primero; si no hay red, muestra /offline.
- * - Nunca guarda en caché datos de Supabase ni páginas con datos personales.
+ * - Navegación: siempre red primero; si no hay red, muestra /offline, que
+ *   lee del teléfono la última copia del horario.
+ * - Nunca guarda en caché datos de Supabase ni páginas con datos personales
+ *   (el horario sin conexión vive en el almacenamiento del propio teléfono).
  */
-const VERSION = "campus-v2";
+const VERSION = "campus-v3";
 const STATIC_CACHE = `${VERSION}-static`;
-const PRECACHE = ["/offline", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon.svg"];
+const ICONS = ["/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon.svg"];
+const REFRESH_EVERY_MS = 6 * 60 * 60 * 1000; // vuelve a guardar /offline cada 6 h como máximo
+let lastOfflineRefresh = 0;
+
+/** Descarga /offline y todos sus /_next/static, y sólo entonces los guarda juntos. */
+async function cacheOfflinePage() {
+  const res = await fetch("/offline", { cache: "no-store", credentials: "omit" });
+  if (!res.ok) throw new Error(`offline ${res.status}`);
+  const html = await res.clone().text();
+  const assets = [...new Set([...html.matchAll(/\/_next\/static\/[^"'\s)<>\\]+/g)].map((m) => m[0]))];
+  const cache = await caches.open(STATIC_CACHE);
+  const missing = [];
+  for (const url of assets) if (!(await cache.match(url))) missing.push(url);
+  await cache.addAll(missing);
+  await cache.put("/offline", res);
+  lastOfflineRefresh = Date.now();
+}
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(STATIC_CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
+  event.waitUntil(
+    caches
+      .open(STATIC_CACHE)
+      .then((c) => c.addAll(ICONS))
+      // Si algo falla al guardar los archivos, al menos guarda la página sola.
+      .then(() => cacheOfflinePage().catch(() => caches.open(STATIC_CACHE).then((c) => c.add("/offline"))))
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener("activate", (event) => {
@@ -45,7 +71,17 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (request.mode === "navigate") {
-    event.respondWith(fetch(request).catch(() => caches.match("/offline")));
+    event.respondWith(
+      fetch(request)
+        .then((res) => {
+          // Con internet: de vez en cuando actualiza la copia de /offline (p. ej. tras publicar cambios).
+          if (Date.now() - lastOfflineRefresh > REFRESH_EVERY_MS) {
+            event.waitUntil(cacheOfflinePage().catch(() => {}));
+          }
+          return res;
+        })
+        .catch(async () => (await caches.match("/offline")) || Response.error()),
+    );
   }
 });
 
