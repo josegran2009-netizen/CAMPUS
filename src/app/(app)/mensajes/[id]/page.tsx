@@ -16,9 +16,8 @@ export default async function Page({ params }: PageProps<"/mensajes/[id]">) {
   const { user } = await requireOnboardedProfile();
   const { id } = await params;
   if (!uuidSchema.safeParse(id).success || id === user.id) notFound();
-  const person = await getPerson(user.id, id);
+  const [person, messages] = await Promise.all([getPerson(user.id, id), getThread(user.id, id)]);
   if (!person) notFound();
-  const messages = await getThread(user.id, id);
   const isFriend = person.relation === "friends";
 
   return (

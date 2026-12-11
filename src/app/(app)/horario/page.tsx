@@ -30,21 +30,21 @@ export default async function Page({ searchParams }: PageProps<"/horario">) {
     return <Alert>No se pudo preparar tu horario. Recarga la página.</Alert>;
   }
 
-  const schedule = await getSchedule(scheduleId);
-  if (!schedule) return <Alert>No encontramos tu horario. Recarga la página.</Alert>;
-
-  const isOfficial = Boolean(schedule.group_id);
-  const editable = schedule.owner_id === user.id || (isOfficial && profile.role === "admin");
-
-  const [days, exceptions, catalog, official, personal] = await Promise.all([
+  // Todo en paralelo: un solo viaje de ida y vuelta a la base de datos.
+  const [schedule, days, exceptions, catalog, official, personal] = await Promise.all([
+    getSchedule(scheduleId),
     getScheduleDays(scheduleId),
     getScheduleExceptions(scheduleId, profile.campus_id),
-    getSubjectsAndTeachers({ campusId: profile.campus_id, ownerId: isOfficial ? null : user.id }),
+    getSubjectsAndTeachers({ campusId: profile.campus_id, ownerId: user.id }),
     profile.group_id
       ? supabase.from("schedules").select("id").eq("group_id", profile.group_id).maybeSingle()
       : Promise.resolve({ data: null }),
     supabase.from("schedules").select("id").eq("owner_id", user.id).limit(1).maybeSingle(),
   ]);
+  if (!schedule) return <Alert>No encontramos tu horario. Recarga la página.</Alert>;
+
+  const isOfficial = Boolean(schedule.group_id);
+  const editable = schedule.owner_id === user.id || (isOfficial && profile.role === "admin");
 
   return (
     <>
@@ -60,8 +60,8 @@ export default async function Page({ searchParams }: PageProps<"/horario">) {
         editable={editable}
         days={days}
         exceptions={exceptions}
-        subjects={catalog.subjects}
-        teachers={catalog.teachers}
+        subjects={isOfficial ? catalog.subjects.filter((x) => x.campus_id) : catalog.subjects}
+        teachers={isOfficial ? catalog.teachers.filter((x) => x.campus_id) : catalog.teachers}
       />
     </>
   );

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { MessageCircle } from "lucide-react";
 import { requireOnboardedProfile } from "@/lib/auth";
 import { getConversations } from "@/lib/data/messages";
-import { getConnections, getMyFriendships } from "@/lib/data/social";
+import { getConnections } from "@/lib/data/social";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
 import { Avatar } from "@/components/ui/avatar";
@@ -16,8 +16,7 @@ const fmt = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", t
 
 export default async function Page() {
   const { user } = await requireOnboardedProfile();
-  const [conversations, friendships] = await Promise.all([getConversations(), getMyFriendships(user.id)]);
-  const { friends } = await getConnections(user.id, friendships);
+  const [conversations, { friends }] = await Promise.all([getConversations(), getConnections()]);
   const withChat = new Set(conversations.map((c) => c.partner.id));
   const others = friends.filter((f) => !withChat.has(f.id));
 

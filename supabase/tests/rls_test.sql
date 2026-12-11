@@ -263,6 +263,22 @@ begin
   end if;
 end $$;
 
+-- 7e. list_people y my_nav_info en una sola consulta.
+reset role;
+select from pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  if (select relation from public.list_people() where id = '00000000-0000-0000-0000-00000000000b') <> 'friends' then
+    raise exception 'FALLO: list_people relación';
+  end if;
+  if (select group_label from public.list_people('ana') limit 1) not like '%Grupo A%' then
+    raise exception 'FALLO: list_people búsqueda/grupo';
+  end if;
+  if exists (select 1 from public.list_people('beto')) then
+    raise exception 'FALLO: list_people se incluye a sí mismo';
+  end if;
+  perform * from public.my_nav_info();
+end $$;
+
 -- 8. Tareas privadas: Beto no ve las de Ana.
 reset role;
 select from pg_temp.as_user('00000000-0000-0000-0000-00000000000b');

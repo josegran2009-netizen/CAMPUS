@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Search } from "lucide-react";
 import { requireOnboardedProfile } from "@/lib/auth";
-import { getConnections, getMyFriendships, searchStudents } from "@/lib/data/social";
+import { getConnections, searchStudents } from "@/lib/data/social";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/field";
@@ -16,8 +16,7 @@ export default async function Page({ searchParams }: PageProps<"/amigos">) {
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.slice(0, 60) : "";
 
-  const friendships = await getMyFriendships(user.id);
-  const [connections, results] = await Promise.all([getConnections(user.id, friendships), q ? searchStudents(user.id, q, friendships) : Promise.resolve([])]);
+  const [connections, results] = await Promise.all([getConnections(), q ? searchStudents(q) : Promise.resolve([])]);
 
   return (
     <>

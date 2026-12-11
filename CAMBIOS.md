@@ -1,5 +1,16 @@
 # Cambios por etapa
 
+## Etapa 2.4 · Velocidad
+**SQL a ejecutar en Supabase (una sola vez):** `supabase/migrations/20261211000006_performance.sql`
+
+**Mejoras:** pantalla de carga instantánea al tocar cualquier sección; Amigos, Mensajes, perfil de amigo, Horario y la barra de navegación hacen sus consultas en paralelo o en una sola consulta (antes eran hasta 7 viajes seguidos a Supabase).
+
+**Archivos nuevos:** src/app/(app)/loading.tsx, supabase/migrations/20261211000006_performance.sql
+
+**Archivos modificados:** src/app/(app)/layout.tsx, src/app/(app)/amigos/page.tsx, src/app/(app)/amigos/[id]/page.tsx, src/app/(app)/mensajes/page.tsx, src/app/(app)/mensajes/[id]/page.tsx, src/app/(app)/horario/page.tsx, src/lib/data/social.ts, supabase/tests/rls_test.sql, CAMBIOS.md
+
+**Archivos eliminados:** ninguno.
+
 ## Etapa 2.3 · Arreglo del registro sin grupos
 **SQL:** ninguno.
 

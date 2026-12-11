@@ -22,16 +22,13 @@ export default async function Page({ params }: PageProps<"/amigos/[id]">) {
   const { user } = await requireOnboardedProfile();
   const { id } = await params;
   if (!uuidSchema.safeParse(id).success) notFound();
-  const person = await getPerson(user.id, id);
+  const supabase = await createClient();
+  // En paralelo: el perfil y el horario compartido (la función devuelve null si no hay permiso).
+  const [person, shared] = await Promise.all([getPerson(user.id, id), supabase.rpc("friend_schedule_id", { target: id })]);
   if (!person) notFound();
 
   const isFriend = person.relation === "friends";
-  let schedule: { id: string } | null = null;
-  if (isFriend && person.schedule_shared) {
-    const supabase = await createClient();
-    const { data } = await supabase.rpc("friend_schedule_id", { target: person.id });
-    if (typeof data === "string") schedule = { id: data };
-  }
+  const schedule = isFriend && typeof shared.data === "string" ? { id: shared.data } : null;
   const [days, exceptions] = schedule
     ? await Promise.all([getScheduleDays(schedule.id), getScheduleExceptions(schedule.id, person.campus_id)])
     : [[], []];

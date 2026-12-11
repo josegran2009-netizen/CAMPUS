@@ -30,19 +30,18 @@ export interface Person extends PublicProfile {
 
 const PUBLIC_COLUMNS = "id, full_name, avatar_url, campus_id, semester_id, group_id, birthday_md, schedule_shared";
 
-async function groupLabels(groupIds: string[]) {
-  const map = new Map<string, string>();
-  const ids = [...new Set(groupIds.filter(Boolean))];
-  if (!ids.length) return map;
+interface PeopleRow extends PublicProfile {
+  group_label: string | null;
+  relation: Exclude<Relation, "self">;
+  friendship_id: string | null;
+}
+
+/** Una sola consulta: perfiles + grupo + relación conmigo (función list_people). */
+async function listPeople(args: { p_query?: string; p_ids?: string[] }): Promise<Person[]> {
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("groups")
-    .select("id, name, semester:semesters(number, campus:campuses(name))")
-    .in("id", ids);
-  for (const g of (data ?? []) as unknown as { id: string; name: string; semester: { number: number; campus: { name: string } | null } | null }[]) {
-    map.set(g.id, [g.semester?.campus?.name, g.semester ? `${g.semester.number}°` : null, `Grupo ${g.name}`].filter(Boolean).join(" · "));
-  }
-  return map;
+  const { data, error } = await supabase.rpc("list_people", args);
+  if (error) throw new Error(`No se pudieron cargar los estudiantes: ${error.message}`);
+  return ((data ?? []) as PeopleRow[]).map(({ group_label, friendship_id, ...p }) => ({ ...p, groupLabel: group_label, friendshipId: friendship_id }));
 }
 
 export async function getMyFriendships(userId: string): Promise<Friendship[]> {
@@ -56,47 +55,16 @@ export async function getMyFriendships(userId: string): Promise<Friendship[]> {
   return (data ?? []) as Friendship[];
 }
 
-function relationFor(userId: string, otherId: string, friendships: Friendship[]): { relation: Relation; friendshipId: string | null } {
-  if (otherId === userId) return { relation: "self", friendshipId: null };
-  const f = friendships.find((x) => x.requester_id === otherId || x.addressee_id === otherId);
-  if (!f) return { relation: "none", friendshipId: null };
-  if (f.status === "accepted") return { relation: "friends", friendshipId: f.id };
-  return { relation: f.requester_id === userId ? "outgoing" : "incoming", friendshipId: f.id };
-}
-
-async function toPeople(userId: string, profiles: PublicProfile[], friendships: Friendship[]): Promise<Person[]> {
-  const labels = await groupLabels(profiles.map((p) => p.group_id ?? ""));
-  return profiles.map((p) => ({
-    ...p,
-    groupLabel: p.group_id ? (labels.get(p.group_id) ?? null) : null,
-    ...relationFor(userId, p.id, friendships),
-  }));
-}
-
 /** Busca estudiantes por nombre (sólo perfiles que aceptan aparecer en búsquedas). */
-export async function searchStudents(userId: string, query: string, friendships: Friendship[]): Promise<Person[]> {
+export async function searchStudents(query: string): Promise<Person[]> {
   const q = query.trim().replace(/[%_,()\\]/g, " ").replace(/\s+/g, " ");
   if (q.length < 2) return [];
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("public_profiles")
-    .select(PUBLIC_COLUMNS)
-    .ilike("full_name", `%${q}%`)
-    .neq("id", userId)
-    .order("full_name")
-    .limit(25);
-  if (error) throw new Error(`No se pudo buscar: ${error.message}`);
-  return toPeople(userId, (data ?? []) as PublicProfile[], friendships);
+  return (await listPeople({ p_query: q })).slice(0, 25);
 }
 
 /** Personas relacionadas conmigo (amigos y solicitudes). */
-export async function getConnections(userId: string, friendships: Friendship[]) {
-  const ids = friendships.map((f) => (f.requester_id === userId ? f.addressee_id : f.requester_id));
-  if (!ids.length) return { friends: [], incoming: [], outgoing: [] };
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("public_profiles").select(PUBLIC_COLUMNS).in("id", ids);
-  if (error) throw new Error(`No se pudieron cargar tus amigos: ${error.message}`);
-  const people = await toPeople(userId, (data ?? []) as PublicProfile[], friendships);
+export async function getConnections() {
+  const people = await listPeople({});
   const byName = (a: Person, b: Person) => a.full_name.localeCompare(b.full_name, "es");
   return {
     friends: people.filter((p) => p.relation === "friends").sort(byName),
@@ -106,20 +74,18 @@ export async function getConnections(userId: string, friendships: Friendship[]) 
 }
 
 export async function getPerson(userId: string, personId: string): Promise<Person | null> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("public_profiles").select(PUBLIC_COLUMNS).eq("id", personId).maybeSingle();
-  if (error) throw new Error(`No se pudo cargar el perfil: ${error.message}`);
-  if (!data) return null;
-  const friendships = await getMyFriendships(userId);
-  return (await toPeople(userId, [data as PublicProfile], friendships))[0] ?? null;
+  if (personId === userId) {
+    const supabase = await createClient();
+    const { data } = await supabase.from("public_profiles").select(PUBLIC_COLUMNS).eq("id", personId).maybeSingle();
+    return data ? { ...(data as PublicProfile), groupLabel: null, relation: "self", friendshipId: null } : null;
+  }
+  return (await listPeople({ p_ids: [personId] }))[0] ?? null;
 }
 
-export async function countIncomingRequests(userId: string) {
+/** Contadores y grupo para la navegación, en una sola consulta. */
+export async function getNavInfo() {
   const supabase = await createClient();
-  const { count } = await supabase
-    .from("friendships")
-    .select("id", { count: "exact", head: true })
-    .eq("addressee_id", userId)
-    .eq("status", "pending");
-  return count ?? 0;
+  const { data } = await supabase.rpc("my_nav_info");
+  const row = (Array.isArray(data) ? data[0] : data) as { group_label: string | null; pending_requests: number; unread_messages: number } | undefined;
+  return { groupLabel: row?.group_label ?? null, pendingRequests: Number(row?.pending_requests ?? 0), unreadMessages: Number(row?.unread_messages ?? 0) };
 }
