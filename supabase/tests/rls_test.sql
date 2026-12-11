@@ -279,6 +279,22 @@ do $$ begin
   perform * from public.my_nav_info();
 end $$;
 
+-- 7f. Lista de usuarios: sólo administradores.
+reset role;
+select from pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$ begin
+  begin
+    perform * from public.admin_list_users();
+    raise exception 'FALLO: estudiante ve lista de usuarios';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+select from pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ begin
+  if (select count(*) from public.admin_list_users()) <> 3 then raise exception 'FALLO: admin no ve usuarios'; end if;
+  if (select group_name from public.admin_list_users() where email = 'ana@test.local') <> 'A' then raise exception 'FALLO: grupo en lista'; end if;
+end $$;
+
 -- 8. Tareas privadas: Beto no ve las de Ana.
 reset role;
 select from pg_temp.as_user('00000000-0000-0000-0000-00000000000b');

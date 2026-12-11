@@ -1,5 +1,16 @@
 # Cambios por etapa
 
+## Etapa 2.5 · Usuarios en Administración y tema claro
+**SQL a ejecutar en Supabase (una sola vez):** `supabase/migrations/20261211000007_admin_users.sql`
+
+**Nuevo:** Administración → Usuarios: todos los registrados organizados por bachillerato y grupo (con "Sin bachillerato" / "Sin grupo"), buscador por nombre o correo y aviso de registro incompleto. Perfil → Apariencia: Oscuro (predeterminado), Claro o Automático; se recuerda en cada dispositivo.
+
+**Archivos nuevos:** supabase/migrations/20261211000007_admin_users.sql, src/app/(app)/admin/usuarios/page.tsx, src/components/admin/users-directory.tsx, src/components/profile/theme-switcher.tsx, src/lib/theme.ts
+
+**Archivos modificados:** src/app/globals.css, src/app/layout.tsx, src/app/(app)/perfil/page.tsx, src/app/(app)/admin/page.tsx, y varios componentes con el color de "hover" (button, app-nav, today-view, schedule-editor, catalog-form, bulk-bachilleratos, bienvenida, perfil, mensajes), supabase/tests/*, CAMBIOS.md
+
+**Archivos eliminados:** ninguno.
+
 ## Etapa 2.4 · Velocidad
 **SQL a ejecutar en Supabase (una sola vez):** `supabase/migrations/20261211000006_performance.sql`
 
