@@ -54,7 +54,7 @@ export function AppNav({
               aria-current={isActive(href) ? "page" : undefined}
               className={cn(
                 "group flex h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-medium transition-colors",
-                isActive(href) ? "bg-brand-500/15 text-fg" : "text-muted hover:bg-white/5 hover:text-fg",
+                isActive(href) ? "bg-brand-500/15 text-fg" : "text-muted hover:bg-hover hover:text-fg",
               )}
             >
               <Icon className={cn("size-[18px]", isActive(href) ? "text-brand-300" : "")} aria-hidden />
@@ -63,7 +63,7 @@ export function AppNav({
             </Link>
           ))}
         </nav>
-        <Link href="/perfil" className="mt-auto flex items-center gap-3 rounded-2xl p-2 hover:bg-white/5">
+        <Link href="/perfil" className="mt-auto flex items-center gap-3 rounded-2xl p-2 hover:bg-hover">
           <Avatar name={name} src={avatarUrl} size={36} />
           <span className="min-w-0">
             <span className="block truncate text-sm font-medium">{name || "Mi perfil"}</span>

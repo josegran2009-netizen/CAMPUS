@@ -8,7 +8,7 @@ const variants: Record<Variant, string> = {
   primary:
     "bg-brand-500 text-white shadow-[0_8px_24px_-8px_rgb(124_92_255/0.7)] hover:bg-brand-600 active:bg-brand-600",
   secondary: "bg-ink-700/70 text-fg ring-1 ring-inset ring-line-strong hover:bg-ink-600",
-  ghost: "text-muted hover:text-fg hover:bg-white/5",
+  ghost: "text-muted hover:text-fg hover:bg-hover",
   danger: "bg-danger/10 text-danger ring-1 ring-inset ring-danger/30 hover:bg-danger/20",
 };
 

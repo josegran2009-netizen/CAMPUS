@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { AvatarUpload } from "@/components/profile/avatar-upload";
 import { ProfileForm } from "@/components/profile/profile-form";
 import { NotificationSettings } from "@/components/profile/notification-settings";
+import { ThemeSwitcher } from "@/components/profile/theme-switcher";
 
 export const metadata: Metadata = { title: "Perfil" };
 
@@ -47,6 +48,10 @@ export default async function Page() {
           <ProfileForm profile={profile} email={user.email} />
         </Card>
 
+        <Card className="p-5 animate-fade-up [animation-delay:50ms]">
+          <ThemeSwitcher />
+        </Card>
+
         <Card className="p-5 animate-fade-up [animation-delay:60ms]">
           <NotificationSettings
             initial={{
@@ -60,7 +65,7 @@ export default async function Page() {
 
         <Card className="divide-y divide-line animate-fade-up [animation-delay:80ms]">
           <form action={restartOnboarding}>
-            <button type="submit" className="flex w-full items-center gap-3 p-4 text-left hover:bg-white/[0.03]">
+            <button type="submit" className="flex w-full items-center gap-3 p-4 text-left hover:bg-hover">
               <School className="size-5 text-brand-300" aria-hidden />
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-medium">Escuela y grupo</span>
@@ -69,7 +74,7 @@ export default async function Page() {
               <span className="text-[13px] text-brand-300">Cambiar</span>
             </button>
           </form>
-          <Link href="/restablecer" className="flex items-center gap-3 p-4 hover:bg-white/[0.03]">
+          <Link href="/restablecer" className="flex items-center gap-3 p-4 hover:bg-hover">
             <KeyRound className="size-5 text-brand-300" aria-hidden />
             <span className="flex-1 text-sm font-medium">Cambiar contraseña</span>
             <ChevronRight className="size-4 text-subtle" aria-hidden />

@@ -22,7 +22,7 @@ export default async function Page() {
       <div className="mb-8 flex items-center justify-between">
         <Logo />
         <form action="/auth/salir" method="post">
-          <button type="submit" className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-medium text-muted hover:bg-white/5 hover:text-fg">
+          <button type="submit" className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-medium text-muted hover:bg-hover hover:text-fg">
             <LogOut className="size-4" aria-hidden /> Cerrar sesión
           </button>
         </form>

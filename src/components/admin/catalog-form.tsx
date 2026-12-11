@@ -19,7 +19,7 @@ export function CatalogForm({ kind, parentField, parentId }: { kind: Kind; paren
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 rounded-xl px-2 py-1.5 text-[13px] font-medium text-brand-300 hover:bg-white/5">
+      <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 rounded-xl px-2 py-1.5 text-[13px] font-medium text-brand-300 hover:bg-hover">
         <Plus className="size-3.5" /> Agregar {LABEL[kind]}
       </button>
     );

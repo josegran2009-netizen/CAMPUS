@@ -332,7 +332,7 @@ function BlockForm({
                         aria-checked={color === c}
                         aria-label={`Color ${c}`}
                         onClick={() => setColor(c)}
-                        className={cn("size-8 rounded-full transition-transform active:scale-90", color === c && "ring-2 ring-white ring-offset-2 ring-offset-ink-850")}
+                        className={cn("size-8 rounded-full transition-transform active:scale-90", color === c && "ring-2 ring-fg ring-offset-2 ring-offset-ink-850")}
                         style={{ background: c }}
                       />
                     ))}
@@ -392,7 +392,7 @@ function ExceptionForm({ scheduleId }: { scheduleId: string }) {
   const [state, setState] = useState<ActionState>({});
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="flex w-full items-center gap-2 p-4 text-sm font-medium text-brand-300 hover:bg-white/[0.03]">
+      <button type="button" onClick={() => setOpen(true)} className="flex w-full items-center gap-2 p-4 text-sm font-medium text-brand-300 hover:bg-hover">
         <Plus className="size-4" /> Agregar día sin clases u horario especial
       </button>
     );

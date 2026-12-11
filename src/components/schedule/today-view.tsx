@@ -98,7 +98,7 @@ function Hero({ state, now, blocks, exceptions }: { state: DayState; now: Date; 
             </p>
           </div>
 
-          <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-white/8" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(cur.progress * 100)} aria-label="Avance de la clase">
+          <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-line-strong" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(cur.progress * 100)} aria-label="Avance de la clase">
             <div className="h-full rounded-full transition-[width] duration-1000 ease-linear" style={{ width: `${cur.progress * 100}%`, background: `linear-gradient(90deg, ${cur.color}, #22D3EE)` }} />
           </div>
 
@@ -169,7 +169,7 @@ function Hero({ state, now, blocks, exceptions }: { state: DayState; now: Date; 
 
 function NextUp({ block, seconds }: { block: TimedBlock; seconds: number | null }) {
   return (
-    <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl bg-white/[0.04] px-4 py-3 ring-1 ring-inset ring-line">
+    <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl bg-hover px-4 py-3 ring-1 ring-inset ring-line">
       <div className="min-w-0">
         <p className="text-[12px] text-muted">Después</p>
         <p className="truncate font-medium">{block.title}</p>
@@ -200,7 +200,7 @@ function BlockRow({ block: b }: { block: TimedBlock }) {
         <p className="text-muted">{formatClock(b.endTime).replace(" ", " ")}</p>
       </div>
       <div className="min-w-0 flex-1">
-        <p className={cn("flex items-center gap-1.5 truncate font-medium", done && "line-through decoration-white/30")}>
+        <p className={cn("flex items-center gap-1.5 truncate font-medium", done && "line-through decoration-muted")}>
           {b.kind === "break" && <Coffee className="size-3.5 text-cyan-glow" aria-hidden />}
           {b.title}
         </p>

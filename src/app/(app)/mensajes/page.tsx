@@ -30,7 +30,7 @@ export default async function Page() {
             <ul className="divide-y divide-line">
               {conversations.map((c) => (
                 <li key={c.partner.id}>
-                  <Link href={`/mensajes/${c.partner.id}`} className="flex items-center gap-3 p-3.5 hover:bg-white/[0.03]">
+                  <Link href={`/mensajes/${c.partner.id}`} className="flex items-center gap-3 p-3.5 hover:bg-hover">
                     <Avatar name={c.partner.full_name} src={c.partner.avatar_url} size={44} />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline justify-between gap-2">

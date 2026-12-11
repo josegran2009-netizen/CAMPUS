@@ -13,6 +13,7 @@
   --color-ink-600: #232c52;
   --color-line: rgb(255 255 255 / 0.07);
   --color-line-strong: rgb(255 255 255 / 0.12);
+  --color-hover: rgb(255 255 255 / 0.05);
   --color-fg: #e8eaf6;
   --color-muted: #8c92b8;
   --color-subtle: #5d6390;
@@ -50,6 +51,37 @@
 
 :root {
   color-scheme: dark;
+}
+
+/* Tema claro: mismas variables con valores claros. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-ink-950: #e9ecf5;
+  --color-ink-900: #f4f6fb;
+  --color-ink-850: #f0f2f9;
+  --color-ink-800: #ffffff;
+  --color-ink-700: #eceff7;
+  --color-ink-600: #d5dae8;
+  --color-line: rgb(15 23 42 / 0.08);
+  --color-line-strong: rgb(15 23 42 / 0.14);
+  --color-hover: rgb(15 23 42 / 0.04);
+  --color-fg: #10152e;
+  --color-muted: #555b7c;
+  --color-subtle: #8a8fab;
+  --color-brand-300: #6d4cf0;
+  --color-brand-400: #5b3be0;
+  --color-cyan-glow: #0891b2;
+  --color-success: #059669;
+  --color-warning: #b45309;
+  --color-danger: #dc2626;
+}
+
+:root[data-theme="light"] body {
+  background:
+    radial-gradient(1200px 600px at 85% -10%, rgb(124 92 255 / 0.10), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgb(34 211 238 / 0.08), transparent 60%),
+    var(--color-ink-900);
+  background-attachment: fixed;
 }
 
 html {

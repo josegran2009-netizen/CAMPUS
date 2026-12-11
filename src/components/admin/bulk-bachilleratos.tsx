@@ -18,7 +18,7 @@ export function BulkBachilleratos({ schoolId }: { schoolId: string }) {
     return (
       <div className="flex flex-col gap-2">
         {state.ok && <Alert tone="success">{state.message}</Alert>}
-        <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 rounded-xl px-2 py-1.5 text-[13px] font-medium text-brand-300 hover:bg-white/5">
+        <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 rounded-xl px-2 py-1.5 text-[13px] font-medium text-brand-300 hover:bg-hover">
           <Layers className="size-3.5" /> Crear varios bachilleratos a la vez
         </button>
       </div>
