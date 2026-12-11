@@ -1,5 +1,45 @@
 # Cambios por etapa
 
+## Etapa 2.2 · Notificaciones push
+**SQL a ejecutar en Supabase (una sola vez, en este orden):**
+1. `supabase/migrations/20261210000005_push_notifications.sql`
+2. `supabase/setup/push_config.sql` (te muestra el CRON_SECRET)
+
+**Variables nuevas en Vercel:** NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, SUPABASE_SERVICE_ROLE_KEY, CRON_SECRET (y luego Redeploy).
+
+**Nuevo:** avisos antes de cada clase (1, 3, 5, 10 o 15 min), solicitudes de amistad, solicitudes aceptadas y mensajes; sección Notificaciones en Perfil (activar, probar, preferencias, guía para iPhone); Administración → Notificaciones (estado de variables y generador de llaves VAPID).
+
+**Archivos nuevos**
+- supabase/migrations/20261210000005_push_notifications.sql, supabase/setup/push_config.sql
+- src/app/api/push/dispatch/route.ts
+- src/app/(app)/admin/notificaciones/page.tsx
+- src/lib/push/send.ts, src/lib/push/config.ts, src/lib/supabase/admin.ts
+- src/components/profile/notification-settings.tsx, src/components/admin/vapid-generator.tsx
+
+**Archivos modificados:** package.json, package-lock.json, next.config.ts, public/sw.js, .env.example, src/lib/types.ts, src/lib/auth.ts, src/lib/supabase/proxy.ts, src/app/(app)/perfil/actions.ts, src/app/(app)/perfil/page.tsx, src/app/(app)/admin/page.tsx, supabase/tests/rls_test.sql, CAMBIOS.md, README.md
+
+**Archivos eliminados:** ninguno.
+
+## Etapa 2.1 · Universidad de Colima, mensajes y registro
+**SQL a ejecutar en Supabase (una sola vez):** `supabase/migrations/20261210000004_udec_messages.sql`
+- Crea la escuela "Universidad de Colima" (UdeC) y borra las escuelas de prueba que no tengan bachilleratos.
+- Crea la tabla de mensajes entre amigos con sus reglas de privacidad.
+
+**Nuevo:** sección Mensajes (chat en tiempo real sólo entre amigos, contador de no leídos), botón "Mensaje" en el perfil de un amigo, alta rápida "Bachillerato 1 al N" con sus semestres en Administración, onboarding sin paso de escuela (sólo UdeC), bachilleratos ordenados 1, 2, 3… 10.
+
+**Registro:** ahora puedes abrir /registro con sesión iniciada y te ofrece cerrar sesión para crear otra cuenta; mensajes claros si Supabase bloquea el correo o el límite de envíos.
+
+**Archivos nuevos**
+- supabase/migrations/20261210000004_udec_messages.sql
+- src/app/(app)/mensajes/page.tsx, actions.ts, [id]/page.tsx
+- src/lib/data/messages.ts, src/lib/sort.ts
+- src/components/messages/chat-thread.tsx, conversations-refresh.tsx
+- src/components/admin/bulk-bachilleratos.tsx
+
+**Archivos modificados:** src/app/(app)/layout.tsx, src/app/(app)/admin/page.tsx, src/app/(app)/admin/actions.ts, src/app/(app)/amigos/[id]/page.tsx, src/app/(auth)/actions.ts, src/app/(auth)/registro/page.tsx, src/app/auth/salir/route.ts, src/components/nav/app-nav.tsx, src/components/onboarding/wizard.tsx, src/components/admin/catalog-form.tsx, src/lib/errors.ts, src/lib/supabase/proxy.ts, supabase/tests/rls_test.sql, CAMBIOS.md, README.md
+
+**Archivos eliminados:** ninguno.
+
 ## Etapa 2 · Amigos
 **SQL a ejecutar en Supabase (una sola vez):** `supabase/migrations/20261210000003_social.sql`
 

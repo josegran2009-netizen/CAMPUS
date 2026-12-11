@@ -34,3 +34,43 @@ export async function createCatalogItem(kind: keyof typeof schemas, formData: Fo
   revalidatePath("/admin");
   return { ok: true, message: "Guardado" };
 }
+
+const bulkSchema = z
+  .object({
+    school_id: uuidSchema,
+    from: z.coerce.number().int().min(1, { error: "Mínimo 1" }).max(200),
+    to: z.coerce.number().int().min(1).max(200, { error: "Máximo 200" }),
+    semesters: z.coerce.number().int().min(0).max(12),
+  })
+  .refine((d) => d.to >= d.from, { path: ["to"], error: "Debe ser mayor o igual al inicial" })
+  .refine((d) => d.to - d.from < 100, { path: ["to"], error: "Máximo 100 a la vez" });
+
+const ORDINAL = ["", "Primer", "Segundo", "Tercer", "Cuarto", "Quinto", "Sexto", "Séptimo", "Octavo", "Noveno", "Décimo", "Undécimo", "Duodécimo"];
+
+/** Crea "Bachillerato N" del número inicial al final, cada uno con sus semestres. No duplica los existentes. */
+export async function createBachilleratos(formData: FormData): Promise<ActionState> {
+  const profile = await getProfile();
+  if (profile?.role !== "admin") return { error: "Sólo administradores." };
+  const parsed = bulkSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error), error: "Revisa los números." };
+  const { school_id, from, to, semesters } = parsed.data;
+
+  const supabase = await createClient();
+  const names = Array.from({ length: to - from + 1 }, (_, i) => `Bachillerato ${from + i}`);
+  const { error } = await supabase
+    .from("campuses")
+    .upsert(names.map((name) => ({ school_id, name })), { onConflict: "school_id,name", ignoreDuplicates: true });
+  if (error) return { error: friendlyError(error, "No se pudieron crear los bachilleratos.") };
+
+  if (semesters > 0) {
+    const { data: campuses, error: readError } = await supabase.from("campuses").select("id").eq("school_id", school_id).in("name", names);
+    if (readError) return { error: friendlyError(readError) };
+    const rows = (campuses ?? []).flatMap((c) =>
+      Array.from({ length: semesters }, (_, i) => ({ campus_id: c.id, number: i + 1, name: `${ORDINAL[i + 1]} semestre` })),
+    );
+    const { error: semError } = await supabase.from("semesters").upsert(rows, { onConflict: "campus_id,number", ignoreDuplicates: true });
+    if (semError) return { error: friendlyError(semError, "Se crearon los bachilleratos, pero no sus semestres.") };
+  }
+  revalidatePath("/admin");
+  return { ok: true, message: `Listo: Bachillerato ${from} al ${to}.` };
+}

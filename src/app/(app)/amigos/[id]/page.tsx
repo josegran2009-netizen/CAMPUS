@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Cake, ChevronLeft, Lock } from "lucide-react";
+import { Cake, ChevronLeft, Lock, MessageCircle } from "lucide-react";
+import { buttonClasses } from "@/components/ui/button";
 import { requireOnboardedProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { getPerson } from "@/lib/data/social";
@@ -54,6 +55,11 @@ export default async function Page({ params }: PageProps<"/amigos/[id]">) {
             )}
           </div>
         </div>
+        {isFriend && (
+          <Link href={`/mensajes/${person.id}`} className={buttonClasses("primary", "sm")}>
+            <MessageCircle className="size-4" /> Mensaje
+          </Link>
+        )}
         {person.relation !== "self" && (
           <FriendButton personId={person.id} relation={person.relation} friendshipId={person.friendshipId} name={person.full_name} />
         )}

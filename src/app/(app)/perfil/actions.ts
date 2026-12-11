@@ -68,3 +68,68 @@ export async function restartOnboarding(): Promise<void> {
   await supabase.from("profiles").update({ onboarding_completed_at: null }).eq("id", user.id);
   redirect("/bienvenida");
 }
+
+const prefsSchema = z.object({
+  notify_classes: z.boolean(),
+  notify_minutes_before: z.number().int().min(1).max(60),
+  notify_friends: z.boolean(),
+  notify_messages: z.boolean(),
+});
+
+export async function updateNotificationPrefs(prefs: z.infer<typeof prefsSchema>): Promise<ActionState> {
+  const user = await getSessionUser();
+  if (!user) return { error: "Tu sesión expiró." };
+  const parsed = prefsSchema.safeParse(prefs);
+  if (!parsed.success) return { error: "Preferencias inválidas." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("profiles").update(parsed.data).eq("id", user.id);
+  if (error) return { error: friendlyError(error) };
+  revalidatePath("/perfil");
+  return { ok: true };
+}
+
+const subscriptionSchema = z.object({
+  endpoint: z.url().startsWith("https://").max(1000),
+  keys: z.object({ p256dh: z.string().min(1).max(200), auth: z.string().min(1).max(100) }),
+});
+
+export async function savePushSubscription(sub: unknown, userAgent: string): Promise<ActionState> {
+  const user = await getSessionUser();
+  if (!user) return { error: "Tu sesión expiró." };
+  const parsed = subscriptionSchema.safeParse(sub);
+  if (!parsed.success) return { error: "La suscripción del navegador no es válida." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("register_push_subscription", {
+    p_endpoint: parsed.data.endpoint,
+    p_p256dh: parsed.data.keys.p256dh,
+    p_auth: parsed.data.keys.auth,
+    p_user_agent: userAgent.slice(0, 300),
+  });
+  if (error) return { error: friendlyError(error, "No se pudo activar en este dispositivo.") };
+  return { ok: true };
+}
+
+export async function deletePushSubscription(endpoint: string): Promise<ActionState> {
+  const user = await getSessionUser();
+  if (!user) return { error: "Tu sesión expiró." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("push_subscriptions").delete().eq("endpoint", endpoint).eq("user_id", user.id);
+  if (error) return { error: friendlyError(error) };
+  return { ok: true };
+}
+
+/** Envía una notificación de prueba a los dispositivos del usuario actual. */
+export async function sendTestPush(): Promise<ActionState> {
+  const user = await getSessionUser();
+  if (!user) return { error: "Tu sesión expiró." };
+  try {
+    const { sendPushItems } = await import("@/lib/push/send");
+    const res = await sendPushItems([
+      { user_id: user.id, title: "¡Notificaciones activadas!", body: "Así te avisaremos de tu próxima clase.", url: "/inicio", tag: "test" },
+    ]);
+    if (res.sent === 0) return { error: "No se pudo entregar. Vuelve a activar las notificaciones en este dispositivo." };
+    return { ok: true, message: "Enviada. Debería aparecer en unos segundos." };
+  } catch (err) {
+    return { error: `Las notificaciones aún no están configuradas en el servidor (${(err as Error).message}).` };
+  }
+}

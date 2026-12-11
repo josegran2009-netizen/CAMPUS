@@ -193,6 +193,76 @@ do $$ begin
 end $$;
 update public.profiles set discoverable = true where id = '00000000-0000-0000-0000-00000000000c';
 
+-- 7c. Mensajes: Ana y Beto son amigos; el admin no puede escribirles ni leerlos.
+reset role;
+select from pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+insert into public.messages (recipient_id, body) values ('00000000-0000-0000-0000-00000000000c', 'Hola Beto');
+reset role;
+select from pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  if (select unread from public.my_conversations() limit 1) <> 1 then raise exception 'FALLO: no leídos'; end if;
+  begin
+    update public.messages set body = 'editado';
+    raise exception 'FALLO: destinatario editó mensaje';
+  exception when insufficient_privilege then null; end;
+end $$;
+update public.messages set read_at = now();
+reset role;
+select from pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ begin
+  if exists (select 1 from public.messages) then raise exception 'FALLO: tercero lee mensajes'; end if;
+  begin
+    insert into public.messages (recipient_id, body) values ('00000000-0000-0000-0000-00000000000b', 'spam');
+    raise exception 'FALLO: no-amigo envió mensaje';
+  exception when insufficient_privilege then null; end;
+end $$;
+
+-- 7d. Push: suscripción, cola por mensaje y aviso de clase próximo.
+reset role;
+select from pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select public.register_push_subscription('https://push.example/beto', 'k', 'a', 'test');
+do $$ begin
+  begin
+    perform 1 from public.push_outbox;
+    raise exception 'FALLO: usuario lee la cola push';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.claim_class_reminders();
+    raise exception 'FALLO: usuario ejecuta envío de avisos';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+select from pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+insert into public.messages (recipient_id, body) values ('00000000-0000-0000-0000-00000000000c', 'Mensaje con push');
+reset role;
+do $$ begin
+  if (select count(*) from public.push_outbox where user_id = '00000000-0000-0000-0000-00000000000c' and title = 'Ana López') <> 1 then
+    raise exception 'FALLO: mensaje no encolado para push';
+  end if;
+end $$;
+-- Clase de Beto que empieza en 3 minutos (hora de CDMX) dentro de su horario personal.
+do $$
+declare v_sched uuid; v_now timestamp := now() at time zone 'America/Mexico_City';
+begin
+  if v_now::time > '23:50' then return; end if; -- evita cruzar la medianoche
+  insert into public.schedules (owner_id, name) values ('00000000-0000-0000-0000-00000000000c', 'Beto') returning id into v_sched;
+  update public.profiles set active_schedule_id = v_sched where id = '00000000-0000-0000-0000-00000000000c';
+  insert into public.schedule_days (schedule_id, weekday, start_time, end_time, label, room)
+  values (v_sched, extract(isodow from v_now)::int, (v_now + interval '3 minutes')::time(0), (v_now + interval '8 minutes')::time(0), 'Física', 'L-2');
+  if (select count(*) from public.claim_class_reminders() where body like 'Empieza a las % · Salón L-2') <> 1 then
+    raise exception 'FALLO: no se generó aviso de clase';
+  end if;
+  if (select count(*) from public.claim_class_reminders()) <> 0 then
+    raise exception 'FALLO: aviso de clase duplicado';
+  end if;
+  -- Día sin clases: no avisa.
+  delete from public.push_log;
+  insert into public.schedule_exceptions (schedule_id, date, kind) values (v_sched, v_now::date, 'no_classes');
+  if (select count(*) from public.claim_class_reminders()) <> 0 then
+    raise exception 'FALLO: avisó en día sin clases';
+  end if;
+end $$;
+
 -- 8. Tareas privadas: Beto no ve las de Ana.
 reset role;
 select from pg_temp.as_user('00000000-0000-0000-0000-00000000000b');

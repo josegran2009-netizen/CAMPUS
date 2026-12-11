@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarClock, Home, Shield, UserRound, Users, type LucideIcon } from "lucide-react";
+import { CalendarClock, Home, MessageCircle, Shield, UserRound, Users, type LucideIcon } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/cn";
@@ -17,6 +17,7 @@ const BASE: NavItem[] = [
   { href: "/inicio", label: "Inicio", icon: Home },
   { href: "/horario", label: "Horario", icon: CalendarClock },
   { href: "/amigos", label: "Amigos", icon: Users },
+  { href: "/mensajes", label: "Mensajes", icon: MessageCircle },
   { href: "/perfil", label: "Perfil", icon: UserRound },
 ];
 const ADMIN: NavItem = { href: "/admin", label: "Administración", icon: Shield };

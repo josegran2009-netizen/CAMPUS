@@ -10,7 +10,7 @@ import { Alert } from "@/components/ui/alert";
 import { SHIFTS, type ActionState } from "@/lib/types";
 
 type Kind = "school" | "campus" | "semester" | "group";
-const LABEL: Record<Kind, string> = { school: "escuela", campus: "plantel", semester: "semestre", group: "grupo" };
+const LABEL: Record<Kind, string> = { school: "escuela", campus: "bachillerato", semester: "semestre", group: "grupo" };
 
 export function CatalogForm({ kind, parentField, parentId }: { kind: Kind; parentField?: string; parentId?: string }) {
   const [open, setOpen] = useState(false);
@@ -47,7 +47,7 @@ export function CatalogForm({ kind, parentField, parentId }: { kind: Kind; paren
         </div>
       ) : (
         <Field label="Nombre" htmlFor={id("name")} error={fe.name}>
-          <Input id={id("name")} name="name" required maxLength={kind === "group" ? 20 : 120} placeholder={kind === "group" ? "Ej. 101 o A" : undefined} />
+          <Input id={id("name")} name="name" required maxLength={kind === "group" ? 20 : 120} placeholder={kind === "group" ? "Ej. A o 101" : kind === "campus" ? "Ej. Bachillerato 4" : undefined} />
         </Field>
       )}
       {kind === "school" && (

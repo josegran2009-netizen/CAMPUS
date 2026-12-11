@@ -9,6 +9,7 @@ const supabaseHost = (() => {
 })();
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ["web-push"],
   images: {
     remotePatterns: supabaseHost
       ? [{ protocol: "https", hostname: supabaseHost, pathname: "/storage/v1/object/public/**" }]

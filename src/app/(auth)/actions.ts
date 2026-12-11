@@ -49,7 +49,10 @@ export async function signUp(_: ActionState, formData: FormData): Promise<Action
       emailRedirectTo: `${await siteUrl()}/auth/confirm?next=/bienvenida`,
     },
   });
-  if (error) return { error: friendlyError(error) };
+  if (error) return { error: friendlyError(error, "No se pudo crear la cuenta. Intenta de nuevo.") };
+  // Con confirmación por correo activa, Supabase responde sin error si el correo ya existe,
+  // pero el usuario regresa sin identidades.
+  if (data.user && data.user.identities?.length === 0) return { error: "Ya existe una cuenta con ese correo. Inicia sesión o recupera tu contraseña." };
   // Si la confirmación por correo está desactivada, ya hay sesión.
   if (data.session) redirect("/bienvenida");
   return {

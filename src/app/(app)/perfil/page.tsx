@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
 import { AvatarUpload } from "@/components/profile/avatar-upload";
 import { ProfileForm } from "@/components/profile/profile-form";
+import { NotificationSettings } from "@/components/profile/notification-settings";
 
 export const metadata: Metadata = { title: "Perfil" };
 
@@ -44,6 +45,17 @@ export default async function Page() {
 
         <Card className="p-5 animate-fade-up [animation-delay:40ms]">
           <ProfileForm profile={profile} email={user.email} />
+        </Card>
+
+        <Card className="p-5 animate-fade-up [animation-delay:60ms]">
+          <NotificationSettings
+            initial={{
+              notify_classes: profile.notify_classes,
+              notify_minutes_before: profile.notify_minutes_before,
+              notify_friends: profile.notify_friends,
+              notify_messages: profile.notify_messages,
+            }}
+          />
         </Card>
 
         <Card className="divide-y divide-line animate-fade-up [animation-delay:80ms]">

@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { Profile } from "@/lib/types";
 
 const PROFILE_COLUMNS =
-  "id, full_name, avatar_url, school_id, campus_id, semester_id, group_id, shift, birthday, show_birthday, schedule_visibility, discoverable, role, active_schedule_id, onboarding_completed_at";
+  "id, full_name, avatar_url, school_id, campus_id, semester_id, group_id, shift, birthday, show_birthday, schedule_visibility, discoverable, role, active_schedule_id, onboarding_completed_at, notify_classes, notify_minutes_before, notify_friends, notify_messages";
 
 /** Usuario autenticado (verificado con getClaims) o null. */
 export const getSessionUser = cache(async () => {

@@ -10,17 +10,20 @@ import { Field, Select } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Alert } from "@/components/ui/alert";
 import { cn } from "@/lib/cn";
+import { naturalCompare } from "@/lib/sort";
 import { SHIFTS, type ActionState, type Campus, type Group, type School, type Semester, type Shift } from "@/lib/types";
 
 type Mode = "official" | "clone" | "scratch";
-const STEPS = ["Plantel", "Semestre", "Grupo", "Horario"] as const;
+const STEPS = ["Bachillerato", "Semestre", "Grupo", "Horario"] as const;
 
 export function OnboardingWizard({ firstName, schools, loadError }: { firstName: string; schools: School[]; loadError: string | null }) {
   const supabase = useMemo(() => createClient(), []);
   const [step, setStep] = useState(0);
   const [noSchool, setNoSchool] = useState(schools.length === 0);
 
-  const [schoolId, setSchoolId] = useState("");
+  // Con una sola escuela (Universidad de Colima) se selecciona sola.
+  const singleSchool = schools.length === 1 ? schools[0] : null;
+  const [schoolId, setSchoolId] = useState(singleSchool?.id ?? "");
   const [campusId, setCampusId] = useState("");
   const [semesterId, setSemesterId] = useState("");
   const [groupId, setGroupId] = useState("");
@@ -46,7 +49,7 @@ export function OnboardingWizard({ firstName, schools, loadError }: { firstName:
       if (cancelled) return;
       setLoading(null);
       if (error) setFetchError("No se pudieron cargar los planteles.");
-      else setCampuses(data as Campus[]);
+      else setCampuses([...(data as Campus[])].sort((a, b) => naturalCompare(a.name, b.name)));
     })();
     return () => {
       cancelled = true;
@@ -74,11 +77,11 @@ export function OnboardingWizard({ firstName, schools, loadError }: { firstName:
     let cancelled = false;
     (async () => {
       setLoading("groups");
-      const { data, error } = await supabase.from("groups").select("id, semester_id, name, shift").eq("semester_id", semesterId).order("name");
+      const { data, error } = await supabase.from("groups").select("id, semester_id, name, shift").eq("semester_id", semesterId);
       if (cancelled) return;
       setLoading(null);
       if (error) setFetchError("No se pudieron cargar los grupos.");
-      else setGroups(data as Group[]);
+      else setGroups([...(data as Group[])].sort((a, b) => naturalCompare(a.name, b.name)));
     })();
     return () => {
       cancelled = true;
@@ -109,7 +112,7 @@ export function OnboardingWizard({ firstName, schools, loadError }: { firstName:
 
   function skipSchool() {
     setNoSchool(true);
-    setSchoolId("");
+    setSchoolId(singleSchool?.id ?? "");
     setCampusId("");
     setSemesterId("");
     setGroupId("");
@@ -144,13 +147,14 @@ export function OnboardingWizard({ firstName, schools, loadError }: { firstName:
 
         <Card key={step} className="animate-fade-up p-5">
           {step === 0 && (
-            <StepHeader icon={Building2} title="¿Dónde estudias?" subtitle="Elige tu escuela y tu plantel.">
+            <StepHeader icon={Building2} title="¿En qué bachillerato estudias?" subtitle={singleSchool ? singleSchool.name : "Elige tu escuela y tu bachillerato."}>
               {schools.length === 0 ? (
                 <p className="text-sm text-muted">
-                  Todavía no hay escuelas registradas en CAMPUS. Puedes continuar con un horario personal y unirte a tu grupo cuando tu escuela se registre.
+                  Todavía no hay bachilleratos registrados en CAMPUS. Puedes continuar con un horario personal y unirte a tu grupo después.
                 </p>
               ) : (
                 <div className="flex flex-col gap-4">
+                  {!singleSchool && (
                   <Field label="Escuela" htmlFor="school">
                     <Select
                       id="school"
@@ -172,20 +176,22 @@ export function OnboardingWizard({ firstName, schools, loadError }: { firstName:
                       ))}
                     </Select>
                   </Field>
+                  )}
                   {schoolId && (
-                    <Field label="Plantel" htmlFor="campus">
+                    <Field label="Bachillerato" htmlFor="campus">
                       <Select
                         id="campus"
                         value={campusId}
                         disabled={loading === "campuses"}
                         onChange={(e) => {
+                          setNoSchool(false);
                           setCampusId(e.target.value);
                           setSemesterId("");
                           setSemesters([]);
                           setGroupId("");
                         }}
                       >
-                        <option value="">{loading === "campuses" ? "Cargando…" : campuses.length ? "Selecciona tu plantel" : "Sin planteles registrados"}</option>
+                        <option value="">{loading === "campuses" ? "Cargando…" : campuses.length ? "Selecciona tu bachillerato" : "Aún no hay bachilleratos registrados"}</option>
                         {campuses.map((c) => (
                           <option key={c.id} value={c.id}>
                             {c.name}
@@ -198,7 +204,7 @@ export function OnboardingWizard({ firstName, schools, loadError }: { firstName:
                 </div>
               )}
               <button type="button" onClick={skipSchool} className="mt-4 text-[13px] text-brand-300 hover:text-brand-400">
-                Mi escuela no aparece
+                Mi bachillerato no aparece
               </button>
             </StepHeader>
           )}
@@ -207,7 +213,7 @@ export function OnboardingWizard({ firstName, schools, loadError }: { firstName:
             <StepHeader icon={GraduationCap} title="¿En qué semestre vas?" subtitle="Así mostramos los grupos correctos.">
               <ChoiceGrid
                 loading={loading === "semesters"}
-                empty="Tu plantel aún no tiene semestres registrados."
+                empty="Tu bachillerato aún no tiene semestres registrados."
                 items={semesters.map((s) => ({ id: s.id, label: s.name, sub: `${s.number}°` }))}
                 value={semesterId}
                 onChange={(id) => {
@@ -283,7 +289,7 @@ export function OnboardingWizard({ firstName, schools, loadError }: { firstName:
           )}
           {step < 3 ? (
             <Button className="flex-1" disabled={!canNext} onClick={() => setStep((s) => s + 1)}>
-              {step === 0 && noSchool ? "Continuar sin escuela" : "Continuar"}
+              {step === 0 && noSchool ? "Continuar sin bachillerato" : "Continuar"}
             </Button>
           ) : (
             <SubmitButton className="flex-1" disabled={!canNext} pendingText="Guardando…">

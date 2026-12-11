@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseEnv } from "@/lib/env";
 
-const PUBLIC_PATHS = ["/entrar", "/registro", "/recuperar", "/auth", "/offline"];
+const PUBLIC_PATHS = ["/entrar", "/registro", "/recuperar", "/auth", "/offline", "/api/push"];
 
 /** Refresca la sesión de Supabase en cada petición y protege rutas privadas. */
 export async function updateSession(request: NextRequest) {
@@ -35,7 +35,7 @@ export async function updateSession(request: NextRequest) {
     to.search = path !== "/" ? `?next=${encodeURIComponent(path)}` : "";
     return redirectWithCookies(to, response);
   }
-  if (isSignedIn && (path === "/entrar" || path === "/registro")) {
+  if (isSignedIn && path === "/entrar") {
     const to = request.nextUrl.clone();
     to.pathname = "/inicio";
     to.search = "";

@@ -6,7 +6,7 @@ Plataforma escolar para estudiantes de México: horario del día con cuenta regr
 
 ---
 
-## Estado: Etapa 2 (amigos)
+## Estado: Etapa 2.1 (Universidad de Colima, amigos y mensajes)
 
 | Módulo | Estado |
 |---|---|
@@ -19,9 +19,12 @@ Plataforma escolar para estudiantes de México: horario del día con cuenta regr
 | Panel admin (mínimo): escuelas, planteles, semestres, grupos y horarios oficiales | ✅ |
 | PWA: manifest, íconos, service worker, página sin conexión | ✅ |
 | Amigos: buscar, solicitudes, aceptar/rechazar, eliminar, perfil de amigo, horario compartido con consentimiento, cumpleaños, amigos en línea | ✅ |
+| Mensajes entre amigos en tiempo real | ✅ |
+| Catálogo de la Universidad de Colima: Bachillerato 1…N con alta rápida | ✅ |
+| Notificaciones push: aviso antes de cada clase, solicitudes de amistad y mensajes | ✅ |
 | Esquema con RLS para tareas, eventos y notificaciones | ✅ (UI en etapas 3–5) |
 
-Siguientes etapas: **3** tareas y calendario · **4** panel administrativo completo (usuarios, roles, anuncios, eventos) · **5** notificaciones push.
+Siguientes etapas: **3** tareas y calendario · **4** panel administrativo completo (usuarios, roles, anuncios, eventos) · **5** avisos escolares por push.
 
 ---
 
@@ -108,6 +111,13 @@ update public.profiles set role = 'admin'
 where id = (select id from auth.users where email = 'TU_CORREO');
 ```
 Ya como admin verás **Administración** en la navegación: registra tu escuela, plantel, semestres, grupos y el horario oficial de cada grupo. Los estudiantes los verán en el onboarding. Si un grupo no tiene horario oficial, el estudiante puede crear el suyo.
+
+### Notificaciones push
+Supabase llama cada minuto (pg_cron) y al instante cuando hay mensajes o solicitudes (pg_net) a `POST /api/push/dispatch` en Vercel, protegido con `CRON_SECRET`. Esa ruta calcula los avisos de clase con la zona horaria del plantel, toma la cola y envía con Web Push (VAPID).
+1. Ejecuta la migración 005 y `supabase/setup/push_config.sql` (cambia la URL si tu dominio es otro).
+2. Genera las llaves en **Administración → Notificaciones**.
+3. Agrega en Vercel las variables de `.env.example` y vuelve a desplegar.
+4. En iPhone, la app debe estar instalada en la pantalla de inicio (iOS 16.4+).
 
 ### 5. Desplegar en Vercel
 1. Sube el repositorio a GitHub e impórtalo en Vercel.

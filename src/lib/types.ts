@@ -25,6 +25,10 @@ export interface Profile {
   role: UserRole;
   active_schedule_id: string | null;
   onboarding_completed_at: string | null;
+  notify_classes: boolean;
+  notify_minutes_before: number;
+  notify_friends: boolean;
+  notify_messages: boolean;
 }
 
 export interface School { id: string; name: string; short_name: string | null }
