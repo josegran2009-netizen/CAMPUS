@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, Clock3, Coffee, DoorOpen, MapPin, PartyPopper, Sunrise, UserRound } from "lucide-react";
+import { CheckCircle2, Clock3, Coffee, DoorOpen, LogOut, MapPin, PartyPopper, Sunrise, UserRound, UserX } from "lucide-react";
 import { useNow } from "@/hooks/use-now";
 import {
   computeDayState,
@@ -8,6 +8,7 @@ import {
   formatClock,
   formatCountdown,
   formatDuration,
+  type ClassChange,
   type DayState,
   type ScheduleBlock,
   type ScheduleException,
@@ -23,11 +24,14 @@ export function TodayView({
   firstName,
   blocks,
   exceptions,
+  changes = [],
   heading,
 }: {
   firstName?: string;
   blocks: ScheduleBlock[];
   exceptions: ScheduleException[];
+  /** Avisos del grupo: "el profe no vino" y "nos dejan ir antes". */
+  changes?: ClassChange[];
   /** Reemplaza el saludo (p. ej. en el perfil de un amigo). */
   heading?: React.ReactNode;
 }) {
@@ -35,7 +39,7 @@ export function TodayView({
 
   if (!now) return <TodaySkeleton />;
 
-  const state = computeDayState(now, blocks, exceptions);
+  const state = computeDayState(now, blocks, exceptions, changes);
   const greeting = now.getHours() < 12 ? "Buenos días" : now.getHours() < 19 ? "Buenas tardes" : "Buenas noches";
 
   return (
@@ -50,7 +54,14 @@ export function TodayView({
         </header>
       )}
 
-      <Hero state={state} now={now} blocks={blocks} exceptions={exceptions} />
+      {state.dismissalTime && state.phase !== "dismissed" && (
+        <div className="flex items-center gap-2.5 rounded-2xl bg-cyan-glow/10 px-4 py-3 text-[14px] text-cyan-glow ring-1 ring-inset ring-cyan-glow/25 animate-fade-up">
+          <LogOut className="size-4 shrink-0" aria-hidden />
+          Hoy nos dejan ir a las {formatClock(state.dismissalTime)}.
+        </div>
+      )}
+
+      <Hero state={state} now={now} blocks={blocks} exceptions={exceptions} changes={changes} />
 
       {state.blocks.length > 0 && (
         <section aria-labelledby="hoy" className="animate-fade-up [animation-delay:80ms]">
@@ -73,7 +84,7 @@ export function TodayView({
   );
 }
 
-function Hero({ state, now, blocks, exceptions }: { state: DayState; now: Date; blocks: ScheduleBlock[]; exceptions: ScheduleException[] }) {
+function Hero({ state, now, blocks, exceptions, changes }: { state: DayState; now: Date; blocks: ScheduleBlock[]; exceptions: ScheduleException[]; changes: ClassChange[] }) {
   const cur = state.current;
 
   if (cur) {
@@ -125,6 +136,11 @@ function Hero({ state, now, blocks, exceptions }: { state: DayState; now: Date; 
             {state.phase === "before" ? <Sunrise className="size-4" /> : <DoorOpen className="size-4" />}
             {state.phase === "before" ? "Tu día empieza pronto" : "Hora libre"}
           </div>
+          {state.cancelledNow && (
+            <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-warning/15 px-2.5 py-1 text-[12px] font-medium text-warning">
+              <UserX className="size-3.5" aria-hidden /> El profe de {state.cancelledNow.title} no vino
+            </p>
+          )}
           <h2 className="mt-2 text-[22px] font-semibold leading-tight">
             {next.kind === "break" ? next.title : <>Siguiente: <span className="uppercase">{next.title}</span></>}
           </h2>
@@ -141,10 +157,16 @@ function Hero({ state, now, blocks, exceptions }: { state: DayState; now: Date; 
     );
   }
 
-  const upcoming = findNextClassDay(now, blocks, exceptions);
+  const upcoming = findNextClassDay(now, blocks, exceptions, 14, changes);
   const title =
-    state.phase === "after" ? "¡Terminaste por hoy!" : state.phase === "day_off" ? "Hoy no hay clases" : "Sin clases hoy";
-  const Icon = state.phase === "after" ? PartyPopper : state.phase === "day_off" ? Coffee : CheckCircle2;
+    state.phase === "after"
+      ? "¡Terminaste por hoy!"
+      : state.phase === "dismissed"
+        ? "¡Ya se pueden ir!"
+        : state.phase === "day_off"
+          ? "Hoy no hay clases"
+          : "Sin clases hoy";
+  const Icon = state.phase === "after" || state.phase === "dismissed" ? PartyPopper : state.phase === "day_off" ? Coffee : CheckCircle2;
   return (
     <Card className="relative overflow-hidden p-6 animate-fade-up">
       <Glow color="#7C5CFF" />
@@ -152,6 +174,11 @@ function Hero({ state, now, blocks, exceptions }: { state: DayState; now: Date; 
         <Icon className="size-8 text-brand-300" aria-hidden />
         <h2 className="mt-3 text-[22px] font-semibold">{title}</h2>
         {state.note && <p className="mt-1 text-[15px] text-muted">{state.note}</p>}
+        {state.phase === "dismissed" && (
+          <p className="mt-1 text-[15px] text-muted">
+            {state.dismissalTime ? `Hoy nos dejaron salir a las ${formatClock(state.dismissalTime)}.` : "Hoy ya no hay más clases."}
+          </p>
+        )}
         {blocks.length === 0 ? (
           <p className="mt-1 text-[15px] text-muted">Aún no tienes clases en tu horario.</p>
         ) : upcoming ? (
@@ -183,14 +210,15 @@ function NextUp({ block, seconds }: { block: TimedBlock; seconds: number | null 
 }
 
 function BlockRow({ block: b }: { block: TimedBlock }) {
-  const done = b.status === "done";
-  const current = b.status === "current";
+  const cancelled = b.cancelled !== null;
+  const done = b.status === "done" && !cancelled;
+  const current = b.status === "current" && !cancelled;
   return (
     <li
       className={cn(
         "relative flex items-stretch gap-3 overflow-hidden rounded-2xl p-3.5 ring-1 ring-inset transition-all",
         current ? "bg-ink-700/80 ring-brand-500/60 shadow-[0_0_0_4px_rgb(124_92_255/0.12)]" : "bg-ink-800/60 ring-line",
-        done && "opacity-50",
+        (done || cancelled) && "opacity-50",
       )}
       aria-current={current ? "time" : undefined}
     >
@@ -200,7 +228,7 @@ function BlockRow({ block: b }: { block: TimedBlock }) {
         <p className="text-muted">{formatClock(b.endTime).replace(" ", " ")}</p>
       </div>
       <div className="min-w-0 flex-1">
-        <p className={cn("flex items-center gap-1.5 truncate font-medium", done && "line-through decoration-muted")}>
+        <p className={cn("flex items-center gap-1.5 truncate font-medium", (done || cancelled) && "line-through decoration-muted")}>
           {b.kind === "break" && <Coffee className="size-3.5 text-cyan-glow" aria-hidden />}
           {b.title}
         </p>
@@ -213,6 +241,8 @@ function BlockRow({ block: b }: { block: TimedBlock }) {
       <div className="flex shrink-0 items-center">
         {done && <CheckCircle2 className="size-5 text-success" aria-label="Terminada" />}
         {current && <span className="rounded-full bg-brand-500/20 px-2 py-0.5 text-[11px] font-semibold text-brand-300">Ahora</span>}
+        {b.cancelled === "teacher_absent" && <span className="rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-semibold text-warning">No vino el profe</span>}
+        {b.cancelled === "early_dismissal" && <span className="rounded-full bg-cyan-glow/15 px-2 py-0.5 text-[11px] font-semibold text-cyan-glow">Salida temprano</span>}
       </div>
     </li>
   );

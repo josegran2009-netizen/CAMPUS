@@ -1,7 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { ChevronRight, Search } from "lucide-react";
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { ChevronRight, Loader2, Search, Trash2 } from "lucide-react";
+import { deleteUserAccount } from "@/app/(app)/admin/actions";
 import { Avatar } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/field";
@@ -26,8 +28,31 @@ const ROLE = { student: "Estudiante", teacher: "Profesor", admin: "Admin" } as c
 const dateFmt = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric" });
 const NO_CAMPUS = "Sin bachillerato";
 
-export function UsersDirectory({ users }: { users: AdminUser[] }) {
+export function UsersDirectory({ users, currentUserId }: { users: AdminUser[]; currentUserId: string }) {
   const [q, setQ] = useState("");
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ tone: "error" | "ok"; text: string } | null>(null);
+
+  function remove(u: AdminUser) {
+    const who = u.full_name || u.email;
+    const ok = window.confirm(
+      `¿Borrar la cuenta de ${who} (${u.email})?\n\nSe borran para siempre su perfil, horario personal, amistades, mensajes y foto. No se puede deshacer.`,
+    );
+    if (!ok) return;
+    setNotice(null);
+    setDeleting(u.id);
+    start(async () => {
+      const res = await deleteUserAccount(u.id);
+      setDeleting(null);
+      if (res.error) setNotice({ tone: "error", text: res.error });
+      else {
+        setNotice({ tone: "ok", text: `Se borró la cuenta de ${who}.` });
+        router.refresh();
+      }
+    });
+  }
 
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -64,6 +89,11 @@ export function UsersDirectory({ users }: { users: AdminUser[] }) {
       <p className="px-1 text-[13px] text-muted">
         {filtered.length} de {users.length} usuarios
       </p>
+      {notice && (
+        <p role={notice.tone === "error" ? "alert" : "status"} className={notice.tone === "error" ? "rounded-xl bg-danger/10 px-3 py-2 text-[13px] text-danger" : "rounded-xl bg-success/10 px-3 py-2 text-[13px] text-success"}>
+          {notice.text}
+        </p>
+      )}
 
       {tree.length === 0 && <Card className="p-6 text-center text-sm text-muted">No hay usuarios que coincidan.</Card>}
 
@@ -98,6 +128,18 @@ export function UsersDirectory({ users }: { users: AdminUser[] }) {
                           <p className="first-letter:uppercase">{u.shift ?? "—"}</p>
                           <p>Desde {dateFmt.format(new Date(u.created_at))}</p>
                         </div>
+                        {u.id !== currentUserId && u.role !== "admin" && (
+                          <button
+                            type="button"
+                            onClick={() => remove(u)}
+                            disabled={pending}
+                            className="shrink-0 rounded-full p-2 text-subtle transition hover:bg-danger/10 hover:text-danger disabled:opacity-40"
+                            aria-label={`Borrar a ${u.full_name || u.email}`}
+                            title="Borrar usuario"
+                          >
+                            {deleting === u.id ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+                          </button>
+                        )}
                       </li>
                     ))}
                   </ul>

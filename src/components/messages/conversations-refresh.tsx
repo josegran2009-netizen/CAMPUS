@@ -12,6 +12,10 @@ export function MessagesRefresh({ userId }: { userId: string }) {
     const channel = supabase
       .channel(`inbox:${userId}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `recipient_id=eq.${userId}` }, () => router.refresh())
+      // Chats de grupo: RLS sólo entrega mensajes de grupos donde estás.
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "group_messages" }, (payload) => {
+        if ((payload.new as { sender_id?: string }).sender_id !== userId) router.refresh();
+      })
       .subscribe();
     return () => {
       void supabase.removeChannel(channel);

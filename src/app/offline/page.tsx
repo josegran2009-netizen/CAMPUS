@@ -1,18 +1,18 @@
 import type { Metadata } from "next";
-import { WifiOff } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
+import { OfflineSchedule } from "@/components/pwa/offline-schedule";
 
 export const metadata: Metadata = { title: "Sin conexión" };
 
+/**
+ * Página que el service worker muestra cuando no hay internet.
+ * Lee del teléfono la última copia del horario (no toca la base de datos).
+ */
 export default function Offline() {
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-6 px-6 text-center">
+    <main className="pt-safe pb-safe mx-auto flex min-h-dvh w-full max-w-3xl flex-col items-center gap-6 px-4 py-8 sm:px-6">
       <Logo />
-      <WifiOff className="size-10 text-muted" aria-hidden />
-      <div>
-        <h1 className="text-xl font-semibold">Sin conexión</h1>
-        <p className="mt-2 max-w-xs text-sm text-muted">Revisa tu internet. CAMPUS se actualizará en cuanto vuelvas a estar en línea.</p>
-      </div>
+      <OfflineSchedule />
     </main>
   );
 }

@@ -31,6 +31,22 @@ export interface ScheduleException {
   note: string | null;
 }
 
+/**
+ * Avisos del grupo para una fecha:
+ *  - teacher_absent: la clase que coincide con startTime–endTime no hay.
+ *  - early_dismissal: desde startTime ya no hay clases.
+ */
+export interface ClassChange {
+  id: string;
+  date: string; // YYYY-MM-DD
+  kind: "teacher_absent" | "early_dismissal";
+  startTime: string;
+  endTime: string | null;
+  title: string | null;
+}
+
+export type CancelReason = "teacher_absent" | "early_dismissal";
+
 export type BlockStatus = "done" | "current" | "upcoming";
 
 export interface TimedBlock extends ScheduleBlock {
@@ -40,6 +56,8 @@ export interface TimedBlock extends ScheduleBlock {
   status: BlockStatus;
   /** 0–1, sólo significativo cuando status = current. */
   progress: number;
+  /** Si no hay esta clase por un aviso del grupo. */
+  cancelled: CancelReason | null;
 }
 
 export type DayPhase =
@@ -48,7 +66,8 @@ export type DayPhase =
   | "before" // aún no empieza el primer bloque
   | "in_block" // un bloque (clase o receso) está en curso
   | "gap" // entre bloques (hora libre)
-  | "after"; // ya terminó el último bloque
+  | "after" // ya terminó el último bloque
+  | "dismissed"; // nos dejaron ir antes (o no queda ninguna clase por avisos)
 
 export interface DayState {
   phase: DayPhase;
@@ -67,6 +86,10 @@ export interface DayState {
   secondsToNextStart: number | null;
   classesTotal: number;
   classesDone: number;
+  /** Hora ("HH:MM") desde la que nos dejan ir hoy, si hay aviso. */
+  dismissalTime: string | null;
+  /** Clase cancelada que estaría en curso ahora (p. ej. el profe no vino). */
+  cancelledNow: TimedBlock | null;
 }
 
 /** "YYYY-MM-DD" según la fecha local del dispositivo. */
@@ -130,13 +153,53 @@ function sortBlocks(blocks: ScheduleBlock[]) {
   return [...blocks].sort((a, b) => a.startTime.localeCompare(b.startTime));
 }
 
+/** "7:05" o "07:05:00" → minutos desde medianoche. */
+function toMinutes(time: string): number {
+  const [h, m] = time.split(":").map((n) => Number.parseInt(n, 10));
+  return h * 60 + m;
+}
+
+/**
+ * Aplica los avisos del grupo a los bloques de un día:
+ *  - "El profe no vino": se cancela la clase que se empalma con ese horario.
+ *  - "Nos dejan ir antes": se cancela todo lo que empieza a esa hora o después,
+ *    y la clase en curso a esa hora termina en ese momento.
+ */
+export function applyClassChanges(
+  dateKey: string,
+  blocks: ScheduleBlock[],
+  changes: ClassChange[],
+): (ScheduleBlock & { cancelled: CancelReason | null })[] {
+  const today = changes.filter((c) => c.date === dateKey);
+  const dismissal = today.find((c) => c.kind === "early_dismissal") ?? null;
+  const absences = today.filter((c) => c.kind === "teacher_absent" && c.endTime);
+  const cut = dismissal ? toMinutes(dismissal.startTime) : null;
+
+  return blocks.map((b) => {
+    const start = toMinutes(b.startTime);
+    const end = toMinutes(b.endTime);
+    if (cut !== null && start >= cut) return { ...b, cancelled: "early_dismissal" as const };
+    const absent =
+      b.kind === "class" && absences.some((a) => toMinutes(a.startTime) < end && start < toMinutes(a.endTime!));
+    if (absent) return { ...b, cancelled: "teacher_absent" as const };
+    if (cut !== null && start < cut && cut < end) {
+      return { ...b, endTime: dismissal!.startTime, cancelled: null };
+    }
+    return { ...b, cancelled: null };
+  });
+}
+
 /** Calcula el estado del día para el instante `now`. */
 export function computeDayState(
   now: Date,
   blocks: ScheduleBlock[],
   exceptions: ScheduleException[],
+  changes: ClassChange[] = [],
 ): DayState {
-  const { blocks: today, dayOff, isSpecial, note } = blocksForDate(now, blocks, exceptions);
+  const { blocks: base, dayOff, isSpecial, note } = blocksForDate(now, blocks, exceptions);
+  const dateKey = toDateKey(now);
+  const today = applyClassChanges(dateKey, base, changes);
+  const dismissalTime = dayOff ? null : (changes.find((c) => c.date === dateKey && c.kind === "early_dismissal")?.startTime ?? null);
   const t = now.getTime();
 
   const timed: TimedBlock[] = today.map((b) => {
@@ -148,22 +211,27 @@ export function computeDayState(
     return { ...b, start, end, durationMinutes: minutesBetween(start, end), status, progress };
   });
 
-  const current = timed.find((b) => b.status === "current") ?? null;
-  const nextBlock = timed.find((b) => b.status === "upcoming") ?? null;
-  const nextClass = timed.find((b) => b.status === "upcoming" && b.kind === "class") ?? null;
-  const classes = timed.filter((b) => b.kind === "class");
+  // Las clases canceladas se muestran en la lista, pero no cuentan para la cuenta regresiva.
+  const active = timed.filter((b) => !b.cancelled);
+  const current = active.find((b) => b.status === "current") ?? null;
+  const nextBlock = active.find((b) => b.status === "upcoming") ?? null;
+  const nextClass = active.find((b) => b.status === "upcoming" && b.kind === "class") ?? null;
+  const classes = active.filter((b) => b.kind === "class");
+  const cancelledNow = timed.find((b) => b.cancelled && b.kind === "class" && b.status === "current") ?? null;
+  const dismissedAlready = dismissalTime !== null && t >= atTime(now, dismissalTime).getTime();
 
   let phase: DayPhase;
   if (dayOff) phase = "day_off";
   else if (timed.length === 0) phase = "no_blocks";
   else if (current) phase = "in_block";
-  else if (timed.every((b) => b.status === "upcoming")) phase = "before";
-  else if (timed.every((b) => b.status === "done")) phase = "after";
+  else if (active.length === 0 || (dismissedAlready && !nextBlock)) phase = "dismissed";
+  else if (active.every((b) => b.status === "upcoming")) phase = "before";
+  else if (active.every((b) => b.status === "done")) phase = "after";
   else phase = "gap";
 
   return {
     phase,
-    date: toDateKey(now),
+    date: dateKey,
     isSpecial,
     note,
     blocks: timed,
@@ -174,6 +242,8 @@ export function computeDayState(
     secondsToNextStart: nextBlock ? Math.max(0, Math.ceil((nextBlock.start.getTime() - t) / 1000)) : null,
     classesTotal: classes.length,
     classesDone: classes.filter((b) => b.status === "done").length,
+    dismissalTime,
+    cancelledNow,
   };
 }
 
@@ -186,17 +256,18 @@ export function findNextClassDay(
   blocks: ScheduleBlock[],
   exceptions: ScheduleException[],
   maxDays = 14,
+  changes: ClassChange[] = [],
 ): { date: Date; first: TimedBlock } | null {
   for (let i = 1; i <= maxDays; i++) {
     const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
     const { blocks: list } = blocksForDate(day, blocks, exceptions);
-    const firstClass = list.find((b) => b.kind === "class");
+    const firstClass = applyClassChanges(toDateKey(day), list, changes).find((b) => b.kind === "class" && !b.cancelled);
     if (firstClass) {
       const start = atTime(day, firstClass.startTime);
       const end = atTime(day, firstClass.endTime);
       return {
         date: day,
-        first: { ...firstClass, start, end, durationMinutes: minutesBetween(start, end), status: "upcoming", progress: 0 },
+        first: { ...firstClass, start, end, durationMinutes: minutesBetween(start, end), status: "upcoming", progress: 0, cancelled: null },
       };
     }
   }

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getProfile } from "@/lib/auth";
 import { friendlyError } from "@/lib/errors";
 import { fieldErrors, uuidSchema } from "@/lib/validation";
@@ -73,4 +74,38 @@ export async function createBachilleratos(formData: FormData): Promise<ActionSta
   }
   revalidatePath("/admin");
   return { ok: true, message: `Listo: Bachillerato ${from} al ${to}.` };
+}
+
+/**
+ * Borra la cuenta de un usuario para siempre: su perfil, horario personal,
+ * amistades, mensajes y foto. No se puede deshacer.
+ * No permite borrarte a ti mismo ni a otro administrador.
+ */
+export async function deleteUserAccount(userId: string): Promise<{ error?: string; ok?: boolean }> {
+  const profile = await getProfile();
+  if (profile?.role !== "admin") return { error: "Sólo administradores." };
+  const parsed = uuidSchema.safeParse(userId);
+  if (!parsed.success) return { error: "Usuario inválido." };
+  const id = parsed.data;
+  if (id === profile.id) return { error: "No puedes borrar tu propia cuenta desde aquí." };
+
+  let admin;
+  try {
+    admin = createAdminClient();
+  } catch {
+    return { error: "Falta la variable SUPABASE_SERVICE_ROLE_KEY en Vercel." };
+  }
+
+  const { data: target, error: readError } = await admin.from("profiles").select("id, role").eq("id", id).maybeSingle();
+  if (readError) return { error: friendlyError(readError, "No se pudo revisar el usuario.") };
+  if (target?.role === "admin") return { error: "No se puede borrar a otro administrador. Quítale el rol primero en Supabase." };
+
+  // Foto de perfil (Storage no se borra solo con la cuenta).
+  const { data: files } = await admin.storage.from("avatars").list(id);
+  if (files?.length) await admin.storage.from("avatars").remove(files.map((f) => `${id}/${f.name}`));
+
+  const { error } = await admin.auth.admin.deleteUser(id);
+  if (error) return { error: friendlyError(error, "No se pudo borrar la cuenta.") };
+  revalidatePath("/admin/usuarios");
+  return { ok: true };
 }

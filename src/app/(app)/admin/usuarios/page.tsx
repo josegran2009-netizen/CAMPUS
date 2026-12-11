@@ -10,7 +10,7 @@ import { UsersDirectory, type AdminUser } from "@/components/admin/users-directo
 export const metadata: Metadata = { title: "Usuarios" };
 
 export default async function Page() {
-  await requireAdmin();
+  const { user } = await requireAdmin();
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("admin_list_users");
   const users = (data ?? []) as AdminUser[];
@@ -21,7 +21,7 @@ export default async function Page() {
         <ChevronLeft className="size-4" /> Catálogo
       </Link>
       <PageHeader eyebrow="Panel administrativo" title="Usuarios registrados" />
-      {error ? <Alert>No se pudo cargar la lista: {error.message}</Alert> : <UsersDirectory users={users} />}
+      {error ? <Alert>No se pudo cargar la lista: {error.message}</Alert> : <UsersDirectory users={users} currentUserId={user.id} />}
     </>
   );
 }
