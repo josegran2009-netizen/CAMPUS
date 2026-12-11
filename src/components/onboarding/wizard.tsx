@@ -222,6 +222,7 @@ export function OnboardingWizard({ firstName, schools, loadError }: { firstName:
                   setGroups([]);
                 }}
               />
+              {loading !== "semesters" && semesters.length === 0 && <MissingGroup onContinue={skipSchool} />}
             </StepHeader>
           )}
 
@@ -242,6 +243,7 @@ export function OnboardingWizard({ firstName, schools, loadError }: { firstName:
                   }}
                 />
               )}
+              {!noSchool && loading !== "groups" && groups.length === 0 && <MissingGroup onContinue={skipSchool} />}
               <Field label="Turno" htmlFor="shift-select" className="mt-4">
                 <Select id="shift-select" value={shift} onChange={(e) => setShift(e.target.value as Shift)}>
                   <option value="">Selecciona tu turno</option>
@@ -298,6 +300,21 @@ export function OnboardingWizard({ firstName, schools, loadError }: { firstName:
           )}
         </div>
       </form>
+    </div>
+  );
+}
+
+function MissingGroup({ onContinue }: { onContinue: () => void }) {
+  return (
+    <div className="mt-3 rounded-2xl bg-warning/10 p-4 text-[13px] ring-1 ring-inset ring-warning/25">
+      <p className="font-medium text-warning">Tu grupo todavía no está registrado</p>
+      <p className="mt-1 text-muted">
+        Pide a la administración de CAMPUS que lo agregue. Mientras tanto puedes continuar con un horario personal y elegir tu grupo
+        después en Perfil → Escuela y grupo.
+      </p>
+      <Button size="sm" variant="secondary" className="mt-3" onClick={onContinue}>
+        Continuar sin grupo
+      </Button>
     </div>
   );
 }

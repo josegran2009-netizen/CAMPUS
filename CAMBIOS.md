@@ -1,5 +1,14 @@
 # Cambios por etapa
 
+## Etapa 2.3 · Arreglo del registro sin grupos
+**SQL:** ninguno.
+
+**Arreglado:** si el semestre no tiene grupos (o el bachillerato no tiene semestres), el alumno ya no se queda atorado: ve un aviso y puede "Continuar sin grupo". Botón "Cerrar sesión" en la pantalla de bienvenida.
+
+**Archivos modificados:** src/components/onboarding/wizard.tsx, src/app/bienvenida/page.tsx, CAMBIOS.md
+
+**Archivos nuevos / eliminados:** ninguno.
+
 ## Etapa 2.2 · Notificaciones push
 **SQL a ejecutar en Supabase (una sola vez, en este orden):**
 1. `supabase/migrations/20261210000005_push_notifications.sql`
