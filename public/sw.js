@@ -4,7 +4,7 @@
  * - Navegación: siempre red primero; si no hay red, muestra /offline.
  * - Nunca guarda en caché datos de Supabase ni páginas con datos personales.
  */
-const VERSION = "campus-v1";
+const VERSION = "campus-v2";
 const STATIC_CACHE = `${VERSION}-static`;
 const PRECACHE = ["/offline", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon.svg"];
 
@@ -49,7 +49,7 @@ self.addEventListener("fetch", (event) => {
   }
 });
 
-// Preparado para la etapa de notificaciones push.
+// Notificaciones push (avisos de clase, amistades y mensajes).
 self.addEventListener("push", (event) => {
   if (!event.data) return;
   let payload = {};
@@ -63,6 +63,8 @@ self.addEventListener("push", (event) => {
       body: payload.body,
       icon: "/icons/icon-192.png",
       badge: "/icons/icon-192.png",
+      tag: payload.tag || undefined,
+      renotify: Boolean(payload.tag),
       data: { url: payload.url || "/inicio" },
     }),
   );
